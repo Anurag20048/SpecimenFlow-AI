@@ -30,6 +30,7 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         env = {**os.environ, "SPECIMENFLOW_DB": str(Path(directory) / "browser.db"),
                "SPECIMENFLOW_SECRET": secrets.token_urlsafe(48),
+               "SPECIMENFLOW_TEST_PYTHON": sys.executable,
                "SPECIMENFLOW_DEMO_PASSWORD": secrets.token_urlsafe(20)}
         for command in ["migrate", "seed_demo"]:
             subprocess.run([sys.executable, "manage.py", command], check=True, cwd=ROOT, env=env)

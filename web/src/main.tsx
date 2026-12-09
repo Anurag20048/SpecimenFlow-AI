@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Activity, CalendarDays, FlaskConical, LayoutDashboard, LogOut, Map, Radio, Settings, Bell, ChartNoAxesCombined, BrainCircuit } from 'lucide-react'
+import { Activity, CalendarDays, LayoutDashboard, LogOut, Map, Radio, Settings, Bell, ChartNoAxesCombined, BrainCircuit, Search, Menu, ChevronRight, ArrowRight, X, PanelTop, ArrowDownToLine, CalendarCheck, ShieldCheck, TestTubeDiagonal } from 'lucide-react'
 import { api } from './api'
 import { Analytics, Models } from './insights'
+import { Overview } from './overview'
 import './style.css'
 
 type Session = {username:string;role:string;organization:string}
@@ -65,31 +66,62 @@ function Submit({children,send,label}:{children:ReactNode;send:(data:FormData)=>
   return <form onSubmit={submit}>{children}<Notice text={error}/><button className="primary" disabled={pending}>{pending?'Saving…':label}</button></form>
 }
 function Login({complete}:{complete:(session:Session)=>void}) {
-  return <main className="login"><section className="welcome"><div className="brand"><Activity/> SpecimenFlow AI</div>
-    <h1>Specimen logistics</h1><p>Coordinate mobile appointments, verify custody, and review synthetic laboratory workflows from one workspace.</p>
-    <FlaskConical className="decor" size={190} strokeWidth={.5}/></section><section className="login-form"><h2>Sign in</h2><p>Enter your workspace account.</p>
-    <Submit label="Sign in" send={async data=>{await api('csrf');await api('login',Object.fromEntries(data));complete(await api('session'))}}>
-      <label>Username<input name="username" required autoComplete="username"/></label><label>Password<input name="password" type="password" required autoComplete="current-password"/></label>
-    </Submit></section></main>
-}
-function Board({revision}:{revision:number}) {
-  const {data,error}=useData<Record<string,number>>('overview',revision,5000)
-  return <><Notice text={error}/><div className="stats">{['appointments','unassigned','in_transit','holds','published'].map(key=>
-    <article key={key}><span>{title(key)}</span><strong>{data?.[key]??'—'}</strong></article>)}</div></>
+  return <main className="login">
+    <section className="welcome">
+      <div className="brand"><span className="brand-mark"><Activity size={21}/></span> SpecimenFlow AI</div>
+      <div className="login-copy"><h1>From collection to result.</h1>
+        <p>One workspace for managing visits, tracking custody, and reviewing laboratory workflows.</p></div>
+      <div className="login-steps" aria-label="Operational workflow">
+        <div><span><CalendarCheck size={23}/></span><strong>Appointment</strong><small>Schedule and assign</small></div>
+        <ArrowRight size={17}/>
+        <div><span><ShieldCheck size={23}/></span><strong>Custody</strong><small>Track each handover</small></div>
+        <ArrowRight size={17}/>
+        <div><span><TestTubeDiagonal size={23}/></span><strong>Laboratory</strong><small>Review and publish</small></div>
+      </div>
+    </section>
+    <section className="login-form"><span className="sign-in-mark"><Activity size={25}/></span><h2>Sign in</h2><p>Enter your workspace account to continue.</p>
+      <Submit label="Sign in" send={async data=>{await api('csrf');await api('login',Object.fromEntries(data));complete(await api('session'))}}>
+        <label>Username<input name="username" required autoComplete="username" placeholder="Your username"/></label>
+        <label>Password<input name="password" type="password" required autoComplete="current-password" placeholder="Your password"/></label>
+      </Submit>
+    </section>
+  </main>
 }
 const stage=(item:Visit)=>item.hold?'Quality hold':title(item.stage??item.state)
 function Visits({role,revision,changed,directory}:{role:string;revision:number;changed:()=>void;directory?:Directory}) {
   const {data,error}=useData<Visit[]>('appointments',revision,5000)
   const [selected,select]=useState('')
-  return <><Notice text={error}/><div className="layout">
-    <Panel name="Appointment queue">{data?.length?<div className="table"><table><thead><tr><th>Service</th><th>Scheduled</th><th>Status</th><th>Collector</th><th></th></tr></thead><tbody>
-      {data.map(item=><tr key={item.id}><td>{item.service}</td><td>{when(item.start)}</td><td><span className={item.hold?'badge hold':'badge'}>{stage(item)}</span></td><td>{item.collector??'—'}</td><td><button onClick={()=>select(item.id)}>Inspect</button></td></tr>)}
-    </tbody></table></div>:<p className="empty">{data?'No appointments yet.':'Loading appointments…'}</p>}</Panel>
+  const [query,setQuery]=useState('')
+  const [status,setStatus]=useState('')
+  const [order,setOrder]=useState('newest')
+  const needle=query.trim().toLowerCase()
+  const visible=(data??[]).filter(item=>(!status||stage(item)===status)&&
+    (!needle||[item.service,item.id,item.collector,item.barcode].some(value=>value?.toLowerCase().includes(needle))))
+    .sort((left,right)=>order==='oldest'?left.start.localeCompare(right.start):right.start.localeCompare(left.start))
+  function inspect(id:string) {
+    select(id)
+    window.requestAnimationFrame(()=>document.getElementById('visit-detail')?.scrollIntoView({block:'nearest'}))
+  }
+  return <><Notice text={error}/><div className={role==='patient'?'layout queue-layout':'queue-layout'}>
+    <Panel name="Appointment queue">
+      {!!data?.length&&<div className="queue-toolbar">
+        <label className="queue-search"><span className="sr-only">Search appointments</span><Search size={16}/><input type="search" placeholder="Search service, collector, or ID" value={query} onChange={event=>setQuery(event.target.value)}/></label>
+        <label><span className="sr-only">Appointment status</span><select value={status} onChange={event=>setStatus(event.target.value)}>
+          <option value="">All statuses</option>{[...new Set(data.map(stage))].sort().map(value=><option key={value}>{value}</option>)}</select></label>
+        <label><span className="sr-only">Appointment sort order</span><select value={order} onChange={event=>setOrder(event.target.value)}>
+          <option value="newest">Latest scheduled</option><option value="oldest">Earliest scheduled</option></select></label>
+      </div>}
+      {visible.length?<div className="table"><table><thead><tr><th>Service</th><th>Scheduled</th><th>Status</th><th>Collector</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>
+      {visible.map(item=><tr className={selected===item.id?'selected-row':''} key={item.id}><td><strong>{item.service}</strong><small className="row-reference">{item.id.slice(0,8).toUpperCase()}</small></td><td>{when(item.start)}</td><td><span className={item.hold?'badge hold':'badge'}>{stage(item)}</span></td><td>{item.collector??'—'}</td><td><button className="inspect-button" onClick={()=>inspect(item.id)}>Inspect <ChevronRight size={14}/></button></td></tr>)}
+    </tbody></table><p className="record-count">{visible.length} {visible.length===1?'record':'records'}</p></div>:
+      <div className="chart-empty"><CalendarDays size={26}/><strong>{data?(data.length?'No matching appointments':'No appointments yet'):'Loading appointments'}</strong>
+        {!!data?.length&&<button onClick={()=>{setQuery('');setStatus('')}}>Clear filters</button>}
+      </div>}</Panel>
     {role==='patient'&&<Panel name="Book an appointment"><Submit label="Book appointment" send={async fields=>{
       await api('appointments',{service:Number(fields.get('service')),slot:Number(fields.get('slot')),x:Number(fields.get('x')),y:Number(fields.get('y'))});changed()
     }}><Select name="service" label="Service">{options(directory?.services??[])}</Select><Select name="slot" label="Available slot">{directory?.slots.filter(s=>s.remaining>0).map(s=><option key={s.id} value={s.id}>{when(s.start)} · {s.remaining} free</option>)}</Select>
       <div className="form-grid"><label>Demo grid X<input name="x" type="number" min="0" max="99" required defaultValue="18"/></label><label>Demo grid Y<input name="y" type="number" min="0" max="99" required defaultValue="24"/></label></div></Submit></Panel>}
-  </div>{selected&&<VisitDetail key={selected} id={selected} role={role} revision={revision} changed={changed} directory={directory}/>}</>
+  </div>{selected&&<div id="visit-detail"><VisitDetail key={selected} id={selected} role={role} revision={revision} changed={changed} directory={directory}/></div>}</>
 }
 type Action = {id:string;label:string;fields?:ReactNode;confirm?:boolean}
 function VisitDetail({id,role,revision,changed,directory}:{id:string;role:string;revision:number;changed:()=>void;directory?:Directory}) {
@@ -116,7 +148,7 @@ function VisitDetail({id,role,revision,changed,directory}:{id:string;role:string
   if(role==='lab'&&item.stage==='accepted'&&!item.published)actions.push({id:'draft',label:'Save synthetic result',fields:note('Synthetic result')})
   if(role==='quality'&&item.stage==='received'&&item.hold)actions.push({id:'release',label:'Release hold',fields:note('Quality decision justification'),confirm:true})
   if(role==='quality'&&item.stage==='accepted'&&item.result&&!item.published)actions.push({id:'publish',label:'Publish result',confirm:true})
-  return <div className="layout"><Panel name="Appointment detail"><Notice text={error}/><p><strong>{item.service}</strong> · {when(item.start)}</p><p>{stage(item)} {item.barcode&&<code>{item.barcode}</code>}</p>
+  return <div className={actions.length?"layout":"single-detail"}><Panel name="Appointment detail"><Notice text={error}/><p><strong>{item.service}</strong> · {when(item.start)}</p><p>{stage(item)} {item.barcode&&<code>{item.barcode}</code>}</p>
     {item.result&&<p className="result">{item.result}</p>}
     <ol className="timeline">{data.timeline.map((entry,index)=><li key={index}><b>{title(entry.kind)}</b><time>{when(entry.at)}</time>{entry.detail&&<small>{entry.detail}</small>}</li>)}</ol></Panel>
     {actions.length>0&&<Panel name="Available actions">{actions.map(action=><Submit key={action.id} label={action.label} send={async fields=>{
@@ -163,26 +195,108 @@ function Notifications({revision}:{revision:number}){
   const {data,error}=useData<{id:number;text:string;at:string}[]>('notifications',revision,5000)
   return <Panel name="Patient notifications"><Notice text={error}/>{data?.length?<ol className="timeline">{data.map(item=><li key={item.id}>{item.text}<time>{when(item.at)}</time></li>)}</ol>:<p className="empty">No notifications yet.</p>}</Panel>
 }
+const pageDescriptions:Record<string,string>={
+  analytics:'Explore service volume, collection outcomes, and laboratory turnaround.',
+  models:'Run forecasts and score simulated operating conditions.',
+  appointments:'Manage visits and follow specimens from booking to publication.',
+  routes:'Review assigned stops and compare the scheduled route.',
+  telemetry:'Track device readings and investigate simulated exceptions.',
+  directory:'Manage workspace accounts, services, devices, and appointment slots.',
+  notifications:'Review appointment and report updates.',
+}
+
 function Workspace({session,logout}:{session:Session;logout:()=>void}){
   const navigation=views.filter(item=>item.roles.includes(session.role))
-  const [chosen,choose]=useState(navigation[0].id)
+  const [location,setLocation]=useState(window.location.hash.slice(1))
+  const active=navigation.find(item=>item.id===location)??navigation[0]
+  const chosen=active.id
   const [revision,update]=useState(0)
   const [issue,setIssue]=useState('')
+  const [drawer,setDrawer]=useState(false)
+  const [query,setQuery]=useState('')
+  const quick=useRef<HTMLDialogElement>(null)
+  const search=useRef<HTMLInputElement>(null)
   const {data:directory,error}=useData<Directory>('directory',revision,10000)
   const changed=()=>update(value=>value+1)
-  return <div className="shell"><aside><div className="brand"><Activity/> <span>SpecimenFlow AI</span></div><nav aria-label="Workspace pages">
-    {navigation.map(({id,label,icon:Icon})=><button key={id} className={chosen===id?'active':''} onClick={()=>choose(id)}><Icon size={18}/><span>{label}</span></button>)}</nav><small>Synthetic workspace</small></aside>
-    <section className="main"><header><span>{labels[session.role]} portal</span><div><strong>{session.username}</strong><button aria-label="Sign out" onClick={()=>api('logout',{}).then(logout).catch(error=>setIssue(display(error)))}><LogOut size={17}/></button></div></header>
-    <main><div className="heading"><div><p>{session.organization}</p><h1>{navigation.find(item=>item.id===chosen)?.label}</h1></div>
-    {chosen==='overview'&&session.role!=='lab'&&<a className="primary" href="/api/export">Export CSV</a>}</div><Notice text={issue||error}/>
-    {chosen==='overview'&&<Board revision={revision}/>}
-    {chosen==='analytics'&&<Analytics revision={revision}/>}
-    {chosen==='models'&&<Models/>}
-    {chosen==='appointments'&&<Visits role={session.role} revision={revision} directory={directory} changed={changed}/>}
-    {chosen==='telemetry'&&<TelemetryPage revision={revision} directory={directory} changed={changed}/>}
-    {chosen==='directory'&&<DirectoryPage directory={directory} changed={changed}/>}
-    {chosen==='routes'&&<Routes revision={revision}/>}
-    {chosen==='notifications'&&<Notifications revision={revision}/>}</main></section></div>
+  const choose=(id:string)=>{
+    if(window.location.hash!==`#${id}`)window.location.hash=id
+    setLocation(id);setDrawer(false)
+    quick.current?.close()
+  }
+  const launchSearch=()=>{
+    if(quick.current?.open)return
+    setQuery('')
+    quick.current?.showModal()
+    search.current?.focus()
+  }
+  useEffect(()=>{
+    const sync=()=>{setLocation(window.location.hash.slice(1));setDrawer(false)}
+    const shortcut=(event:KeyboardEvent)=>{
+      if(event.key==='Escape')setDrawer(false)
+      if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){
+        event.preventDefault();launchSearch()
+      }
+    }
+    window.addEventListener('hashchange',sync)
+    window.addEventListener('keydown',shortcut)
+    return ()=>{window.removeEventListener('hashchange',sync);window.removeEventListener('keydown',shortcut)}
+  },[])
+  const matches=navigation.filter(item=>item.label.toLowerCase().includes(query.trim().toLowerCase()))
+  const signout=async()=>{
+    try {await api('logout',{});window.history.replaceState(null,'',window.location.pathname+window.location.search);logout()}
+    catch(error){setIssue(display(error))}
+  }
+  const sections=[
+    {label:'Workspace',ids:['overview','appointments','routes','telemetry']},
+    {label:'Intelligence',ids:['analytics','models']},
+    {label:'Administration',ids:['directory','notifications']},
+  ]
+  return <div className="shell"><a className="skip-link" href="#workspace-main" onClick={event=>{event.preventDefault();document.getElementById("workspace-main")?.focus()}}>Skip to workspace</a>
+    {drawer&&<button className="drawer-backdrop" aria-hidden="true" tabIndex={-1} onClick={()=>setDrawer(false)}/>}
+    <aside className={drawer?'sidebar drawer-open':'sidebar'} id="workspace-navigation">
+      <div className="brand"><span className="brand-mark"><Activity size={21}/></span><span>SpecimenFlow AI</span>
+        <button className="drawer-close icon-button" aria-label="Close navigation" onClick={()=>setDrawer(false)}><X size={16}/></button></div>
+      <div className="tenant"><span className="tenant-icon"><PanelTop size={17}/></span><div>
+        <strong>{session.organization}</strong><small>{labels[session.role]} portal</small></div></div>
+      <nav aria-label="Workspace pages">{sections.map(section=>{
+        const links=navigation.filter(item=>section.ids.includes(item.id))
+        return links.length?<div className="nav-group" key={section.label}><span className="nav-caption">{section.label==='Administration'&&session.role==='patient'?'Account':section.label}</span>
+          {links.map(({id,label,icon:Icon})=><button key={id} className={chosen===id?'active':''} aria-current={chosen===id?'page':undefined} onClick={()=>choose(id)}>
+            <Icon size={18}/><span>{label}</span>{chosen===id&&<ChevronRight className="nav-arrow" size={15}/>}
+          </button>)}</div>:null
+      })}</nav>
+      <div className="side-foot"><span className="workspace-dot"/> Synthetic workspace</div>
+    </aside>
+    <section className="main"><header className="topbar">
+      <div className="topbar-start"><button className="mobile-toggle icon-button" onClick={()=>setDrawer(!drawer)} aria-label="Toggle navigation" aria-expanded={drawer} aria-controls="workspace-navigation"><Menu size={20}/></button>
+        <div className="crumb"><span>Workspace</span><ChevronRight size={14}/><strong>{active.label}</strong></div></div>
+      <div className="topbar-actions">
+        <button className="quick-trigger" onClick={launchSearch} aria-label="Search workspace"><Search size={17}/><span>Find a page</span><kbd>Ctrl K</kbd></button>
+        <div className="user-chip"><span className="avatar">{session.username.slice(0,1).toUpperCase()}</span><div><strong>{session.username}</strong><small>{labels[session.role]}</small></div></div>
+        <button className="icon-button" aria-label="Sign out" title="Sign out" onClick={signout}><LogOut size={18}/></button>
+      </div>
+    </header>
+    <main className="workspace-content" id="workspace-main" tabIndex={-1}>
+      <div className="heading"><div><h1>{active.label}</h1>{pageDescriptions[chosen]&&<p>{pageDescriptions[chosen]}</p>}</div>
+        {chosen==='overview'&&session.role!=='lab'&&<a className="secondary" href="/api/export"><ArrowDownToLine size={17}/> Export CSV</a>}</div>
+      <Notice text={issue||error}/>
+      {chosen==='overview'&&<Overview version={revision} role={session.role} pages={navigation.map(item=>item.id)} navigate={choose}/>}
+      {chosen==='analytics'&&<Analytics revision={revision}/>}
+      {chosen==='models'&&<Models/>}
+      {chosen==='appointments'&&<Visits role={session.role} revision={revision} directory={directory} changed={changed}/>}
+      {chosen==='telemetry'&&<TelemetryPage revision={revision} directory={directory} changed={changed}/>}
+      {chosen==='directory'&&<DirectoryPage directory={directory} changed={changed}/>}
+      {chosen==='routes'&&<Routes revision={revision}/>}
+      {chosen==='notifications'&&<Notifications revision={revision}/>}
+    </main></section>
+    <dialog ref={quick} className="quick-dialog" aria-labelledby="quick-title">
+      <div className="quick-head"><h2 id="quick-title">Find a page</h2><button className="icon-button" aria-label="Close search" onClick={()=>quick.current?.close()}><X size={18}/></button></div>
+      <form onSubmit={event=>{event.preventDefault();if(matches[0])choose(matches[0].id)}}>
+        <label><span className="sr-only">Search pages</span><input ref={search} type="search" value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search available pages"/></label>
+      </form>
+      <div className="quick-results">{matches.length?matches.map(({id,label,icon:Icon})=><button key={id} onClick={()=>choose(id)}><Icon size={18}/>{label}<ArrowRight size={15}/></button>):<p className="empty">No matching pages.</p>}</div>
+    </dialog>
+  </div>
 }
 function App(){
   const [session,setSession]=useState<Session|null>()

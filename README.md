@@ -2,7 +2,7 @@
 
 SpecimenFlow AI is a synthetic healthcare logistics workspace for coordinating mobile appointments, recording custody, reviewing simulated sensor exceptions and publishing synthetic laboratory reports. Six role-based portals share a Django REST backend. The React web app runs on Windows with SQLite, and an optional Compose configuration uses PostgreSQL.
 
-![Quality review workspace](docs/quality-review.png)
+![Operations overview](docs/operations-overview.png)
 
 ## Run on Windows 11
 
@@ -25,6 +25,12 @@ Choose a password of at least 14 characters at setup. The local seed command ini
 | `admin` | Create workspace accounts, slots, services and devices, and export operations counts |
 
 The API health endpoint is [http://127.0.0.1:8090/api/health](http://127.0.0.1:8090/api/health). See the [demo and operations guide](docs/guide.md) for a complete six-role walkthrough, exports, Docker and model commands.
+
+To populate the dashboard with historical synthetic visits after setup:
+
+```bat
+.venv\Scripts\python scripts\local.py seed-history
+```
 
 ## Components
 

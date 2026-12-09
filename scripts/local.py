@@ -66,8 +66,14 @@ def start():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["setup", "start"])
-    if parser.parse_args().command == "setup":
+    parser.add_argument("command", choices=["setup", "start", "seed-history"])
+    command = parser.parse_args().command
+    if command == "setup":
         setup()
+    elif command == "seed-history":
+        if not CONFIG.is_file():
+            raise SystemExit("Run setup_windows.bat or scripts/local.py setup first.")
+        env = {**os.environ, **json.loads(CONFIG.read_text(encoding="utf-8"))}
+        subprocess.run([sys.executable, "manage.py", "seed_analytics_history"], cwd=ROOT, env=env, check=True)
     else:
         start()

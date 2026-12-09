@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { expect, test } from '@playwright/test'
 test('walk a simulated appointment through all field and clinical portals', async ({page}) => {
   const signin=async (role:string)=>{
@@ -19,7 +20,19 @@ test('walk a simulated appointment through all field and clinical portals', asyn
   await signin('admin')
   await expect(page.getByRole('heading',{name:'Overview'})).toBeVisible()
   await expect(page.getByRole('link',{name:'Export CSV'})).toBeVisible()
-  await page.getByRole('button',{name:'Analytics',exact:true}).click()
+  await page.keyboard.press('Control+k')
+  const search = page.getByRole('dialog', {name:'Find a page'})
+  await expect(search).toBeVisible()
+  await search.getByRole('searchbox',{name:'Search pages'}).fill('analytics')
+  await search.getByRole('button',{name:'Analytics',exact:true}).click()
+  await expect(page.getByRole('heading',{name:'Analytics',exact:true})).toBeVisible()
+  await page.setViewportSize({width:390,height:844})
+  await page.getByRole('button',{name:'Toggle navigation'}).click()
+  await expect(page.getByRole('navigation',{name:'Workspace pages'})).toBeVisible()
+  await page.getByRole('button',{name:'Close navigation'}).click()
+  await expect(page.getByRole('navigation',{name:'Workspace pages'})).toBeHidden()
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.setViewportSize({width:1280,height:800})
   await expect(page.getByText('No appointments in this period.')).toBeVisible()
   await page.getByRole('button',{name:'Model lab',exact:true}).click()
   for(const name of ['Demand forecast','Delay estimate','Sensor anomaly score']){
@@ -32,6 +45,10 @@ test('walk a simulated appointment through all field and clinical portals', asyn
   await page.getByLabel('Service',{exact:true}).selectOption({label:'Synthetic routine panel'})
   await page.getByLabel('Available slot').selectOption({index:1})
   await page.getByRole('button',{name:'Book appointment'}).click()
+  const filter=page.getByRole('searchbox',{name:'Search appointments'})
+  await filter.fill('missing sample')
+  await expect(page.getByText('No matching appointments')).toBeVisible()
+  await page.getByRole('button',{name:'Clear filters'}).click()
   await inspect()
   await page.getByRole('button',{name:'Confirm synthetic consent'}).click()
   await expect(page.locator('.timeline').getByText('Consent')).toBeVisible()
@@ -70,7 +87,10 @@ test('walk a simulated appointment through all field and clinical portals', asyn
   await page.getByLabel('Quality decision justification').fill('Verified synthetic history.')
   await page.getByRole('button',{name:'Release hold'}).click()
   await expect(page.locator('.timeline').getByText('Release',{exact:true})).toBeVisible()
-  if (process.env.SPECIMENFLOW_SCREENSHOT) await page.screenshot({path:process.env.SPECIMENFLOW_SCREENSHOT,fullPage:true})
+  if (process.env.SPECIMENFLOW_SCREENSHOT) {
+    await page.evaluate(()=>window.scrollTo(0,0))
+    await page.screenshot({path:process.env.SPECIMENFLOW_SCREENSHOT,fullPage:true,animations:'disabled'})
+  }
   await signout()
   await signin('lab')
   await inspect()
@@ -90,4 +110,12 @@ test('walk a simulated appointment through all field and clinical portals', asyn
   await expect(page.locator('.result')).toHaveText('Demo sample report.')
   await page.getByRole('button',{name:'Notifications'}).click()
   await expect(page.getByText('Your synthetic report is available.')).toBeVisible()
+  if(process.env.SPECIMENFLOW_OVERVIEW_SCREENSHOT){
+    execFileSync(process.env.SPECIMENFLOW_TEST_PYTHON!,['manage.py','seed_analytics_history'],{cwd:'..'})
+    await signout()
+    await signin('admin')
+    await expect(page.getByRole('heading',{name:'Appointment activity'})).toBeVisible()
+    await expect.poll(()=>page.locator('.chart-columns').count()).toBeGreaterThan(7)
+    await page.screenshot({path:process.env.SPECIMENFLOW_OVERVIEW_SCREENSHOT,fullPage:true,animations:'disabled'})
+  }
 })
