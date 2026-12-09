@@ -1,0 +1,21 @@
+{
+  "environment": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "mode": "Sequential Django in-process requests and file-backed SQLite",
+  "results": [
+    {
+      "bookings": 100,
+      "seconds": 0.359,
+      "per_second": 278.81,
+      "p95_ms": 3.74,
+      "failed": 0
+    },
+    {
+      "bookings": 1000,
+      "seconds": 3.46,
+      "per_second": 289.02,
+      "p95_ms": 4.51,
+      "failed": 0
+    }
+  ]
+}

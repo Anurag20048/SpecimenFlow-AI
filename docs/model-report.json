@@ -1,0 +1,13 @@
+{
+  "model": "synthetic-logistics-v1",
+  "split": {
+    "train_days": 168,
+    "test_days": 42
+  },
+  "demand_mae": 3.8207662136565923,
+  "demand_flat_baseline_mae": 5.199042579994958,
+  "delay_mae": 3.314866748426441,
+  "delay_flat_baseline_mae": 7.070069378517637,
+  "anomaly_average_precision": 1.0,
+  "disclosure": "Metrics describe simulated data only. Predictions are separate from quality hold decisions."
+}

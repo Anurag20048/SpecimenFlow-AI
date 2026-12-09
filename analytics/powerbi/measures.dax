@@ -1,0 +1,43 @@
+// Create these as separate Power BI measures.
+
+Appointments = COUNTROWS(fact_appointments)
+
+Collected Appointments =
+CALCULATE([Appointments], fact_appointments[status] = "collected")
+
+Cancelled Appointments =
+CALCULATE([Appointments], fact_appointments[status] = "cancelled")
+
+Appointment Completion Rate =
+DIVIDE([Collected Appointments], [Appointments] - [Cancelled Appointments])
+
+Specimens = COUNTROWS(fact_specimens)
+
+Accepted Specimens =
+CALCULATE([Specimens], fact_specimens[stage] = "accepted")
+
+Rejected Specimens =
+CALCULATE([Specimens], fact_specimens[stage] = "rejected")
+
+Specimen Rejection Rate =
+DIVIDE([Rejected Specimens], [Accepted Specimens] + [Rejected Specimens])
+
+Active Quality Holds =
+CALCULATE(
+    [Specimens],
+    fact_specimens[quality_hold] = TRUE(),
+    fact_specimens[stage] IN { "transporting", "received" }
+)
+
+Published Reports =
+CALCULATE([Specimens], fact_specimens[published] = TRUE())
+
+Mean Transport Minutes = AVERAGE(fact_specimens[transport_minutes])
+
+Mean Lab Turnaround Minutes = AVERAGE(fact_specimens[lab_turnaround_minutes])
+
+Simulated Excursions =
+CALCULATE(
+    COUNTROWS(fact_specimen_events),
+    fact_specimen_events[kind] = "simulated_excursion"
+)

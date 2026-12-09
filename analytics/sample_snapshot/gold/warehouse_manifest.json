@@ -1,0 +1,22 @@
+{
+  "organization": "synthetic-lab",
+  "built_at_utc": "2026-12-09T09:06:51.655182+00:00",
+  "silver_counts": {
+    "services": 2,
+    "collectors": 1,
+    "appointments": 59,
+    "specimens": 46,
+    "events": 391,
+    "readings": 1
+  },
+  "quarantined": 0,
+  "gold_tables": [
+    "dim_date",
+    "dim_service",
+    "dim_collector",
+    "fact_appointments",
+    "fact_specimens",
+    "fact_specimen_events",
+    "fact_telemetry"
+  ]
+}

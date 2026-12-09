@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: specimenflow
+      POSTGRES_USER: specimenflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -U, specimenflow, -d, specimenflow]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+  intelligence:
+    build:
+      context: .
+      dockerfile: intelligence/Dockerfile
+    restart: unless-stopped
+  backend:
+    build: .
+    environment:
+      POSTGRES_HOST: postgres
+      SPECIMENFLOW_INTELLIGENCE_URL: http://intelligence:8091
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      SPECIMENFLOW_SECRET: ${SPECIMENFLOW_SECRET:?Set SPECIMENFLOW_SECRET}
+      SPECIMENFLOW_DEMO_PASSWORD: ${SPECIMENFLOW_DEMO_PASSWORD:?Set SPECIMENFLOW_DEMO_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      intelligence:
+        condition: service_started
+    restart: unless-stopped
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    ports: ["127.0.0.1:5190:8080"]
+    depends_on: [backend]
+    restart: unless-stopped
+volumes:
+  database:

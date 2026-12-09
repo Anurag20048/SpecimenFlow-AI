@@ -1,0 +1,16 @@
+.venv/
+**/node_modules/
+**/dist/
+**/__pycache__/
+**/.pytest_cache/
+**/test-results/
+**/playwright-report/
+**/.dart_tool/
+**/build/
+**/*.joblib
+*.db
+*.db-journal
+.env
+.local-settings.json
+
+.git
